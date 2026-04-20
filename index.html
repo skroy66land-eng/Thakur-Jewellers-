@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Thakur Jewelers - Premium Billing App</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.23/jspdf.plugin.autotable.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root { --primary: #d4af37; --dark: #121212; --card: #1e1e1e; --gold-text: #f1d592; }
+        body { font-family: 'Segoe UI', Arial; margin: 0; background-color: #000; color: white; padding-bottom: 50px; }
+        
+        /* Security Lock Screen */
+        #lockScreen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #000; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .lock-box { background: #1a1a1a; padding: 30px; border-radius: 15px; border: 2px solid var(--primary); text-align: center; }
+        .lock-box h2 { color: var(--primary); margin-bottom: 20px; }
+        .lock-box input { padding: 15px; font-size: 1.5em; text-align: center; width: 150px; background: #333; border: 1px solid var(--primary); color: #fff; margin-bottom: 20px; border-radius: 8px; }
+        .btn-unlock { background: var(--primary); color: #000; border: none; padding: 10px 30px; font-weight: bold; cursor: pointer; border-radius: 5px; }
+
+        header { background: linear-gradient(180deg, #222, #000); padding: 25px 15px; text-align: center; border-bottom: 4px solid var(--primary); position: relative; }
+        .btn-exit { position: absolute; top: 10px; right: 10px; background: #ff4d4d; color: white; border: none; padding: 5px 10px; border-radius: 5px; cursor: pointer; font-size: 0.8em; }
+        .brand { font-size: 2.8em; color: var(--primary); font-weight: bold; margin: 0; letter-spacing: 3px; text-shadow: 2px 2px 10px rgba(212,175,55,0.4); }
+        .details { font-size: 0.85em; color: #bbb; line-height: 1.6; margin-top: 10px; }
+
+        .ticker { background: #1a1a1a; overflow: hidden; white-space: nowrap; padding: 15px 0; border-bottom: 1px solid #333; height: 50px; display: flex; align-items: center; }
+        .ticker-wrap { display: inline-block; animation: scroll 30s linear infinite; }
+        .rate-item { display: inline-block; margin-right: 60px; font-weight: bold; font-size: 1.1em; }
+        .city { color: var(--primary); }
+        .price { color: #00ff00; margin-left: 8px; }
+        @keyframes scroll { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
+
+        .container { max-width: 950px; margin: 20px auto; padding: 0 15px; }
+        .section-title { color: var(--primary); border-left: 4px solid var(--primary); padding-left: 10px; margin: 25px 0 15px 0; font-size: 1.2em; text-transform: uppercase; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; background: var(--card); padding: 20px; border-radius: 12px; }
+        
+        .input-box { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 8px; color: var(--gold-text); font-size: 0.9em; }
+        input { width: 100%; padding: 14px; background: #2b2b2b; border: 1px solid #444; color: #fff; border-radius: 8px; font-size: 1em; box-sizing: border-box; }
+        input:focus { border-color: var(--primary); outline: none; background: #333; }
+
+        .weight-flex { display: flex; gap: 10px; }
+        .weight-flex div { flex: 1; }
+        .sub-label { font-size: 0.75em; color: #888; display: block; margin-bottom: 4px; }
+
+        /* Estimated Total Box Styling */
+        .est-box { background: rgba(212, 175, 55, 0.1); border: 2px solid var(--primary) !important; color: var(--primary) !important; font-weight: bold; font-size: 1.3em !important; text-align: center; }
+
+        .actions { display: flex; gap: 15px; margin-top: 30px; }
+        button { flex: 1; padding: 16px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 1em; transition: 0.3s; }
+        .btn-calc { background: var(--primary); color: #000; }
+        .btn-clear { background: #444; color: #fff; }
+
+        .summary-card { background: #222; border: 2px solid var(--primary); padding: 25px; border-radius: 15px; margin-top: 30px; display: none; }
+        .res-row { display: flex; justify-content: space-between; margin-bottom: 12px; border-bottom: 1px dotted #444; padding-bottom: 8px; font-size: 1.1em; }
+        .total-big { font-size: 2.2em; color: var(--primary); font-weight: bold; border: none; margin-top: 10px; }
+        
+        .history { margin-top: 50px; }
+        .history-table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 10px; overflow: hidden; }
+        th, td { padding: 15px; text-align: left; border-bottom: 1px solid #333; }
+        th { background: #333; color: var(--primary); }
+        .del-btn { color: #ff4d4d; cursor: pointer; background: none; border: none; font-size: 1.2em; }
+
+        @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } .actions { flex-direction: column; } }
+    </style>
+</head>
+<body>
+
+<div id="lockScreen" style="display: none;">
+    <div class="lock-box">
+        <i class="fas fa-key" style="font-size: 3em; color: var(--primary); margin-bottom: 15px;"></i>
+        <h2>Thakur Jewelers Access</h2>
+        <input type="password" id="passInput" placeholder="Enter PIN">
+        <br>
+        <button class="btn-unlock" onclick="checkPass()">Unlock Now</button>
+    </div>
+</div>
+
+<header>
+    <button class="btn-exit" onclick="lockApp()">Exit & Lock</button>
+    <div class="brand">THAKUR JEWELERS</div>
+    <div class="details">
+        <b>Prop: Bunty Thakur</b><br>
+        Main Shop: Library Chowk, Bhirha, Rosera, Samastipur<br>
+        Branches: Rosera Market | Bela Chowk, Patel Nagar<br>
+        Mob: +91 62011 92862, 99348 71432
+    </div>
+</header>
+
+<div class="ticker">
+    <div class="ticker-wrap" id="liveRates">Fetching Authentic City Rates...</div>
+</div>
+
+<div class="container">
+    <div class="section-title"><i class="fas fa-user-edit"></i> Customer Information</div>
+    <div class="grid">
+        <div class="input-box">
+            <label>Customer Name</label>
+            <input type="text" id="custName" placeholder="Enter Name">
+        </div>
+        <div class="input-box">
+            <label>Customer Address</label>
+            <input type="text" id="custAddr" placeholder="City/Village">
+        </div>
+        <div class="input-box">
+            <label>WhatsApp No.</label>
+            <input type="number" id="custPhone" placeholder="Mobile No.">
+        </div>
+    </div>
+
+    <div class="section-title"><i class="fas fa-coins"></i> Billing Calculator</div>
+    <div class="grid">
+        <div class="input-box">
+            <label>Today's Rate (per 10g)</label>
+            <input type="number" id="rate" value="0" onclick="this.select()" oninput="liveUpdate()">
+        </div>
+        <div class="input-box">
+            <label>Gold Weight</label>
+            <div class="weight-flex">
+                <div>
+                    <span class="sub-label">Grams (g)</span>
+                    <input type="number" id="weightGram" placeholder="0.000" step="0.001" value="0" onclick="this.select()" oninput="syncMg(); liveUpdate();">
+                </div>
+                <div>
+                    <span class="sub-label">Milligrams (mg)</span>
+                    <input type="number" id="weightMg" placeholder="0" value="0" onclick="this.select()" oninput="syncGram(); liveUpdate();">
+                </div>
+            </div>
+        </div>
+        <div class="input-box">
+            <label>Making Charge (%)</label>
+            <input type="number" id="making" value="0" onclick="this.select()" oninput="liveUpdate()">
+        </div>
+        <div class="input-box">
+            <label>Discount (%)</label>
+            <input type="number" id="discount" value="0" onclick="this.select()" oninput="liveUpdate()">
+        </div>
+        
+        <!-- Live Estimation Box Before Paid Amount -->
+        <div class="input-box">
+            <label style="color:var(--primary); font-weight:bold;">Estimated Net Total (कुल हिसाब)</label>
+            <input type="text" id="estTotal" class="est-box" value="₹ 0" readonly>
+        </div>
+
+        <div class="input-box">
+            <label>Total Paid Amount (ग्राहक द्वारा जमा)</label>
+            <input type="number" id="paid" value="0" onclick="this.select()">
+        </div>
+        <div class="input-box">
+            <label>Invoice No. (Edit Anytime)</label>
+            <input type="text" id="invNo" onclick="this.select()">
+        </div>
+    </div>
+
+    <div class="actions">
+        <button class="btn-calc" onclick="calculate()">Generate & Save Bill</button>
+        <button class="btn-clear" onclick="resetForm()">Reset Fields</button>
+    </div>
+
+    <div class="summary-card" id="summary">
+        <div id="summaryContent"></div>
+        <div class="actions">
+            <button style="background:#25d366; color:white;" onclick="shareWA()"><i class="fab fa-whatsapp"></i> Share Bill</button>
+            <button style="background:#e74c3c; color:white;" onclick="savePDF()"><i class="fas fa-file-pdf"></i> Download PDF</button>
+        </div>
+    </div>
+
+    <div class="history">
+        <div class="section-title">Record History</div>
+        <div style="overflow-x:auto;">
+            <table class="history-table">
+                <thead>
+                    <tr>
+                        <th>Invoice</th>
+                        <th>Customer</th>
+                        <th>Weight</th>
+                        <th>Bill Total</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="historyBody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    const APP_PASS = "001100";
+    let db = JSON.parse(localStorage.getItem('thakur_v2')) || [];
+    let curInv = localStorage.getItem('thakur_inv') || 1001;
+
+    window.onload = () => {
+        if(localStorage.getItem('thakur_auth') !== 'true') {
+            document.getElementById('lockScreen').style.display = 'flex';
+        }
+        document.getElementById('invNo').value = curInv;
+        renderHistory();
+        updateRates();
+    };
+
+    function checkPass() {
+        if(document.getElementById('passInput').value === APP_PASS) {
+            localStorage.setItem('thakur_auth', 'true');
+            document.getElementById('lockScreen').style.display = 'none';
+        } else {
+            alert("Wrong Security PIN!");
+        }
+    }
+
+    function lockApp() {
+        localStorage.removeItem('thakur_auth');
+        location.reload();
+    }
+
+    function syncMg() {
+        let g = parseFloat(document.getElementById('weightGram').value) || 0;
+        document.getElementById('weightMg').value = (g * 1000).toFixed(0);
+    }
+
+    function syncGram() {
+        let mg = parseFloat(document.getElementById('weightMg').value) || 0;
+        document.getElementById('weightGram').value = (mg / 1000).toFixed(3);
+    }
+
+    function liveUpdate() {
+        const rate = parseFloat(document.getElementById('rate').value) || 0;
+        const weight = parseFloat(document.getElementById('weightGram').value) || 0;
+        const making = parseFloat(document.getElementById('making').value) || 0;
+        const disc = parseFloat(document.getElementById('discount').value) || 0;
+
+        if(rate > 0 && weight > 0) {
+            const goldVal = (rate / 10) * weight;
+            const makingVal = goldVal * (making / 100);
+            const sub = goldVal + makingVal;
+            const discVal = sub * (disc / 100);
+            const total = Math.round(sub - discVal);
+            document.getElementById('estTotal').value = "₹ " + total.toLocaleString();
+        } else {
+            document.getElementById('estTotal').value = "₹ 0";
+        }
+    }
+
+    function updateRates() {
+        const rates = [
+            {city: "Delhi", price: 153085},
+            {city: "Mumbai", price: 153393},
+            {city: "Chennai", price: 154962},
+            {city: "Kolkata", price: 153393},
+            {city: "Patna", price: 153555}
+        ];
+        let html = "";
+        for(let i=0; i<4; i++) {
+            rates.forEach(r => {
+                html += `<span class="rate-item"><span class="city">${r.city}:</span><span class="price">₹${r.price.toLocaleString()}/10g</span></span>`;
+            });
+        }
+        document.getElementById('liveRates').innerHTML = html;
+    }
+
+    function calculate() {
+        const d = {
+            name: document.getElementById('custName').value || "Valued Customer",
+            addr: document.getElementById('custAddr').value || "N/A",
+            phone: document.getElementById('custPhone').value,
+            rate: parseFloat(document.getElementById('rate').value) || 0,
+            weight: parseFloat(document.getElementById('weightGram').value) || 0,
+            making: parseFloat(document.getElementById('making').value) || 0,
+            disc: parseFloat(document.getElementById('discount').value) || 0,
+            paid: parseFloat(document.getElementById('paid').value) || 0,
+            inv: document.getElementById('invNo').value,
+            date: new Date().toLocaleDateString('en-GB')
+        };
+
+        if(d.rate <= 0 || d.weight <= 0) { alert("Please enter Gold Rate and Weight."); return; }
+
+        const goldVal = (d.rate / 10) * d.weight;
+        const makingVal = goldVal * (d.making / 100);
+        const sub = goldVal + makingVal;
+        const discVal = sub * (d.disc / 100);
+        const total = Math.round(sub - discVal);
+        const bal = total - d.paid;
+
+        let resHtml = `
+            <h2 style="color:var(--primary); text-align:center;">DIGITAL BILL SUMMARY</h2>
+            <div class="res-row"><span>Customer:</span> <span>${d.name} (${d.addr})</span></div>
+            <div class="res-row"><span>Weight:</span> <span>${d.weight} g / ${(d.weight*1000).toFixed(0)} mg</span></div>
+            <div class="res-row"><span>Current Rate:</span> <span>₹${d.rate.toLocaleString()}</span></div>
+            <div class="res-row"><span>Making Charges:</span> <span>+ ₹${makingVal.toFixed(0)}</span></div>
+            <div class="res-row"><span>Discount:</span> <span>- ₹${discVal.toFixed(0)}</span></div>
+            <div class="res-row total-big"><span>Total Bill:</span> <span>₹${total.toLocaleString()}</span></div>
+            <div class="res-row"><span>Paid Amount:</span> <span>₹${d.paid.toLocaleString()}</span></div>
+            <div class="res-row" style="color:#ff6b6b"><span>Balance Due:</span> <span>₹${bal.toLocaleString()}</span></div>
+        `;
+        document.getElementById('summaryContent').innerHTML = resHtml;
+        document.getElementById('summary').style.display = 'block';
+
+        db.unshift({...d, total, bal});
+        if(db.length > 50) db.pop();
+        localStorage.setItem('thakur_v2', JSON.stringify(db));
+        
+        if(!isNaN(d.inv)) {
+            curInv = parseInt(d.inv) + 1;
+            localStorage.setItem('thakur_inv', curInv);
+        }
+        renderHistory();
+    }
+
+    function renderHistory() {
+        const body = document.getElementById('historyBody');
+        body.innerHTML = db.map((x, i) => `
+            <tr>
+                <td>${x.inv}</td>
+                <td>${x.name}</td>
+                <td>${x.weight}g</td>
+                <td>₹${x.total.toLocaleString()}</td>
+                <td style="color:${x.bal > 0 ? '#ff4d4d' : '#00ff00'}">${x.bal > 0 ? 'Due' : 'Cleared'}</td>
+                <td><button class="del-btn" onclick="del(${i})"><i class="fas fa-trash-alt"></i></button></td>
+            </tr>
+        `).join('');
+    }
+
+    function del(i) {
+        if(confirm("Confirm deletion of this record?")) {
+            db.splice(i, 1);
+            localStorage.setItem('thakur_v2', JSON.stringify(db));
+            renderHistory();
+        }
+    }
+
+    function resetForm() {
+        document.querySelectorAll('input').forEach(i => { if(i.id !== 'invNo' && i.id !== 'passInput') i.value = (i.type === 'number') ? '0' : ''; });
+        document.getElementById('invNo').value = localStorage.getItem('thakur_inv') || 1001;
+        document.getElementById('summary').style.display = 'none';
+        document.getElementById('estTotal').value = "₹ 0";
+    }
+
+    function shareWA() {
+        const last = db[0];
+        if(!last.phone) { alert("Please enter WhatsApp number first."); return; }
+        const text = `*THAKUR JEWELERS - DIGITAL BILL*\n----------------------------------\n*Invoice No:* ${last.inv}\n*Date:* ${last.date}\n*Customer:* ${last.name}\n*Address:* ${last.addr}\n----------------------------------\n*Gold Weight:* ${last.weight} g\n*Rate (10g):* ₹${last.rate.toLocaleString()}\n*Total Amount:* ₹${last.total.toLocaleString()}\n*Paid Amount:* ₹${last.paid.toLocaleString()}\n*Balance Due:* ₹${last.bal.toLocaleString()}\n----------------------------------\nThank you for choosing Thakur Jewelers!\nMain Shop: Library Chowk, Bhirha.`;
+        window.open(`https://wa.me/91${last.phone}?text=${encodeURIComponent(text)}`, '_blank');
+    }
+
+    function savePDF() {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        const last = db[0];
+
+        doc.setFontSize(28);
+        doc.setTextColor(212, 175, 55);
+        doc.text("THAKUR JEWELERS", 105, 25, {align: 'center'});
+        
+        doc.setFontSize(11);
+        doc.setTextColor(60);
+        doc.text("Bhirha, Library Chowk, Rosera, Samastipur (Bihar)", 105, 33, {align: 'center'});
+        doc.text("Contact: 6201192862, 9934871432", 105, 38, {align: 'center'});
+        doc.line(15, 45, 195, 45);
+
+        doc.setFontSize(14);
+        doc.setTextColor(0);
+        doc.text(`Customer Name: ${last.name}`, 15, 58);
+        doc.text(`Address: ${last.addr}`, 15, 66);
+        doc.text(`WhatsApp: ${last.phone || 'N/A'}`, 15, 74);
+        
+        doc.text(`Invoice: #${last.inv}`, 150, 58);
+        doc.text(`Date: ${last.date}`, 150, 66);
+
+        const tableData = [
+            ["Gold Weight", `${last.weight} Grams`, ""],
+            ["Current Rate", `Rs. ${last.rate.toLocaleString()}`, "per 10g"],
+            ["Making Charges", `${last.making}%`, ""],
+            ["Discount Offered", `${last.disc}%`, ""],
+            ["GRAND TOTAL", `Rs. ${last.total.toLocaleString()}`, "Rounded"],
+            ["PAID AMOUNT", `Rs. ${last.paid.toLocaleString()}`, "Received"],
+            ["BALANCE DUE", `Rs. ${last.bal.toLocaleString()}`, "Pending"]
+        ];
+
+        doc.autoTable({
+            startY: 85,
+            head: [["Item Description", "Details", "Calculation"]],
+            body: tableData,
+            theme: 'grid',
+            headStyles: {fillColor: [212, 175, 55], textColor: [0, 0, 0], fontSize: 13, cellPadding: 6},
+            styles: {fontSize: 12, cellPadding: 5, minCellHeight: 12, textColor: [40]},
+            alternateRowStyles: {fillColor: [250, 250, 250]}
+        });
+
+        let finalY = doc.lastAutoTable.finalY + 20;
+        doc.setFontSize(11);
+        doc.text("Term & Conditions:", 15, finalY);
+        doc.text("1. Gold rate is as per current market standard.", 15, finalY + 7);
+        doc.text("2. Please keep this invoice for future reference.", 15, finalY + 14);
+        
+        doc.setFontSize(14);
+        doc.text("Authorized Signatory", 145, finalY + 35);
+        doc.text("Thakur Jewelers", 152, finalY + 42);
+
+        doc.save(`Bill_${last.inv}.pdf`);
+    }
+</script>
+
+</body>
+</html>
